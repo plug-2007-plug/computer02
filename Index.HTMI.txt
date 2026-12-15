@@ -1,1 +1,1846 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ระบบเช็คเก็บเงินห้อง & บัญชีรายรับ-รายจ่าย</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <!-- Google Fonts: Prompt & Sarabun -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
 
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Sarabun', 'sans-serif'],
+                        display: ['Prompt', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            font-family: 'Sarabun', sans-serif;
+            background-color: #f8fafc;
+            color: #0f172a;
+            -webkit-tap-highlight-color: transparent;
+        }
+        h1, h2, h3, h4, .font-display {
+            font-family: 'Prompt', sans-serif;
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        .tab-panel {
+            animation: fadeIn 0.2s ease-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col md:flex-row pb-20 md:pb-0">
+
+    <!-- Toast Container -->
+    <div id="toastContainer" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none max-w-[90vw] sm:max-w-sm"></div>
+
+    <!-- Desktop Sidebar -->
+    <aside class="hidden md:flex md:w-72 md:flex-col md:fixed md:inset-y-0 bg-slate-900 text-white shadow-xl z-30">
+        <!-- Brand Header -->
+        <div class="p-6 border-b border-slate-800">
+            <div class="flex items-center gap-3">
+                <div class="w-11 h-11 rounded-2xl bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0">
+                    <i data-lucide="wallet" class="w-6 h-6"></i>
+                </div>
+                <div class="overflow-hidden">
+                    <h1 id="sidebarRoomName" class="font-display font-bold text-base truncate text-white">เงินห้อง ม.6/1</h1>
+                    <p id="connectionStatusDesktop" class="text-xs text-emerald-400 flex items-center gap-1.5 mt-0.5">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400 inline-block"></span> พร้อมใช้งาน 100%
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Navigation Links -->
+        <nav class="flex-1 p-4 space-y-1.5 overflow-y-auto">
+            <button onclick="switchTab('dashboard')" data-nav="dashboard" class="nav-btn-desktop w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all bg-emerald-600 text-white shadow-sm">
+                <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
+                <span>ภาพรวมการเงิน</span>
+            </button>
+            <button onclick="switchTab('members')" data-nav="members" class="nav-btn-desktop w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all text-slate-300 hover:bg-slate-800 hover:text-white">
+                <i data-lucide="users" class="w-5 h-5"></i>
+                <span>เช็คเก็บเงินเพื่อน</span>
+            </button>
+            <button onclick="switchTab('ledger')" data-nav="ledger" class="nav-btn-desktop w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all text-slate-300 hover:bg-slate-800 hover:text-white">
+                <i data-lucide="receipt" class="w-5 h-5"></i>
+                <span>บัญชีรายรับ - รายจ่าย</span>
+            </button>
+            <!-- Admin Only Settings Nav (Hidden from regular viewers) -->
+            <button id="navSettingsDesktop" onclick="switchTab('settings')" data-nav="settings" class="hidden nav-btn-desktop w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all text-slate-300 hover:bg-slate-800 hover:text-white">
+                <i data-lucide="sliders" class="w-5 h-5 text-amber-400"></i>
+                <span>ตั้งค่าเว็บ & หลังบ้าน</span>
+            </button>
+        </nav>
+
+        <!-- Bottom Account & Auth Status -->
+        <div class="p-4 border-t border-slate-800 bg-slate-900/50 space-y-3">
+            <div class="p-3 rounded-xl bg-slate-800/80 border border-slate-700/80 space-y-1">
+                <div class="flex items-center justify-between">
+                    <span class="text-[11px] text-slate-400">สถานะผู้ใช้งาน</span>
+                    <span id="roleBadgeDesktop" class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-700 text-slate-300">
+                        ผู้เยี่ยมชม (ดูอย่างเดียว)
+                    </span>
+                </div>
+                <p id="userEmailDesktop" class="text-xs text-slate-300 truncate font-medium">ล็อกอินเพื่อจัดการข้อมูล</p>
+            </div>
+
+            <button id="authActionBtnDesktop" onclick="openAuthModal()" class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors shadow-sm">
+                <i data-lucide="log-in" class="w-4 h-4"></i> เข้าสู่ระบบแอดมิน
+            </button>
+        </div>
+    </aside>
+
+    <!-- Main Content Wrapper -->
+    <div class="flex-1 md:pl-72 flex flex-col min-h-screen">
+        
+        <!-- Top Header (Mobile & Desktop) -->
+        <header class="sticky top-0 z-20 bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-4 py-3.5 md:px-8">
+            <div class="max-w-6xl mx-auto flex items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="md:hidden w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+                        <i data-lucide="wallet" class="w-5 h-5"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <h2 id="headerRoomName" class="font-display font-bold text-base sm:text-xl text-slate-900 truncate">เงินห้อง ม.6/1</h2>
+                        <p id="headerRoomDesc" class="text-xs text-slate-500 truncate">ระบบเช็คเก็บเงินห้องและบัญชีรายรับ-รายจ่ายโปร่งใส</p>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2 shrink-0">
+                    <!-- Payment Channel Info Button -->
+                    <button onclick="openPaymentInfoModal()" class="px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold flex items-center gap-1.5 transition-colors">
+                        <i data-lucide="qr-code" class="w-4 h-4"></i>
+                        <span class="hidden sm:inline">ช่องทางโอนเงิน</span>
+                        <span class="sm:hidden">โอนเงิน</span>
+                    </button>
+
+                    <!-- Mobile Role Pill -->
+                    <span id="roleBadgeMobile" class="md:hidden px-2 py-1 rounded-lg text-[11px] font-medium bg-slate-100 text-slate-600 border border-slate-200">
+                        ดูอย่างเดียว
+                    </span>
+
+                    <!-- Mobile Auth Button -->
+                    <button id="authActionBtnMobile" onclick="openAuthModal()" class="md:hidden p-2 rounded-xl bg-slate-900 text-white hover:bg-slate-800 transition-colors" title="เข้าสู่ระบบ">
+                        <i data-lucide="key-round" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Admin Mode Indicator Banner (Visible only when logged in as Admin) -->
+        <div id="adminModeBanner" class="hidden bg-emerald-600 text-white px-4 py-2 text-xs font-medium">
+            <div class="max-w-6xl mx-auto flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="shield-check" class="w-4 h-4 shrink-0"></i>
+                    <span>โหมดผู้ดูแลระบบ (Admin): คุณสามารถเพิ่มรายชื่อ เช็คยอดเงิน บันทึกรายรับ-รายจ่าย และแก้ไขเว็บไซต์ได้</span>
+                </div>
+                <button onclick="switchTab('settings')" class="underline hover:text-emerald-100 whitespace-nowrap font-semibold">ตั้งค่าหลังบ้าน</button>
+            </div>
+        </div>
+
+        <!-- Main Page Content -->
+        <main class="flex-1 p-4 md:p-8 max-w-6xl w-full mx-auto space-y-6">
+
+            <!-- ================= TAB 1: DASHBOARD ================= -->
+            <section id="tab-dashboard" class="tab-panel space-y-6">
+                
+                <!-- Summary Cards Grid -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <!-- Net Balance -->
+                    <div class="bg-gradient-to-br from-slate-900 to-slate-800 text-white p-5 rounded-2xl shadow-md relative overflow-hidden">
+                        <div class="flex items-center justify-between mb-3">
+                            <span class="text-xs font-medium text-slate-300">ยอดเงินคงเหลือสุทธิ</span>
+                            <div class="p-2 rounded-xl bg-white/10 text-emerald-400">
+                                <i data-lucide="piggy-bank" class="w-5 h-5"></i>
+                            </div>
+                        </div>
+                        <div class="font-display text-2xl sm:text-3xl font-bold tracking-tight" id="dashNetBalance">฿0</div>
+                        <p class="text-[11px] text-slate-400 mt-1.5" id="dashLastUpdated">อัปเดตล่าสุด: วันนี้</p>
+                    </div>
+
+                    <!-- Total Income -->
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+                        <div class="flex items-center justify-between mb-3">
+                            <span class="text-xs font-semibold text-slate-500">รายรับรวมทั้งหมด</span>
+                            <div class="p-2 rounded-xl bg-emerald-50 text-emerald-600">
+                                <i data-lucide="arrow-down-left" class="w-5 h-5"></i>
+                            </div>
+                        </div>
+                        <div class="font-display text-2xl sm:text-3xl font-bold text-emerald-600" id="dashTotalIncome">+฿0</div>
+                        <p class="text-[11px] text-slate-400 mt-1.5" id="dashIncomeCount">จาก 0 รายการเงินเข้า</p>
+                    </div>
+
+                    <!-- Total Expense -->
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+                        <div class="flex items-center justify-between mb-3">
+                            <span class="text-xs font-semibold text-slate-500">รายจ่ายรวมทั้งหมด</span>
+                            <div class="p-2 rounded-xl bg-rose-50 text-rose-600">
+                                <i data-lucide="arrow-up-right" class="w-5 h-5"></i>
+                            </div>
+                        </div>
+                        <div class="font-display text-2xl sm:text-3xl font-bold text-rose-600" id="dashTotalExpense">-฿0</div>
+                        <p class="text-[11px] text-slate-400 mt-1.5" id="dashExpenseCount">จาก 0 รายการเงินออก</p>
+                    </div>
+                </div>
+
+                <!-- Collection Progress Card -->
+                <div class="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200/80 shadow-sm space-y-4">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div>
+                            <h3 class="font-display font-bold text-slate-800 text-base">ความคืบหน้าการเก็บเงินห้อง</h3>
+                            <p class="text-xs text-slate-500" id="dashActiveRoundTitle">รอบปัจจุบัน: -</p>
+                        </div>
+                        <button onclick="switchTab('members')" class="self-start sm:self-auto px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-1.5 transition-colors">
+                            <span>ไปหน้าเช็คชื่อ</span>
+                            <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+
+                    <!-- Progress Bar -->
+                    <div class="space-y-2">
+                        <div class="flex items-center justify-between text-xs font-semibold">
+                            <span class="text-emerald-700" id="dashPaidText">จ่ายแล้ว 0 / 0 คน</span>
+                            <span class="text-slate-700" id="dashPaidPercent">0%</span>
+                        </div>
+                        <div class="w-full h-3.5 bg-slate-100 rounded-full overflow-hidden p-0.5 border border-slate-200/60">
+                            <div id="dashProgressBar" class="h-full bg-gradient-to-r from-emerald-500 to-teal-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+                        </div>
+                        <div class="flex items-center justify-between text-[11px] text-slate-500 pt-1">
+                            <span id="dashCollectedAmount">ยอดที่เก็บได้รอบนี้: ฿0</span>
+                            <span id="dashUnpaidCount">ค้างชำระ: 0 คน</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Recent Transactions Preview -->
+                <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+                    <div class="p-5 border-b border-slate-100 flex items-center justify-between">
+                        <div class="flex items-center gap-2">
+                            <i data-lucide="history" class="w-5 h-5 text-slate-400"></i>
+                            <h3 class="font-display font-bold text-slate-800 text-base">ความเคลื่อนไหวเงินเข้า - ออกล่าสุด</h3>
+                        </div>
+                        <button onclick="switchTab('ledger')" class="text-xs font-semibold text-emerald-600 hover:text-emerald-700">ดูทั้งหมด</button>
+                    </div>
+                    <div id="dashRecentTxList" class="divide-y divide-slate-100">
+                        <!-- Rendered by JS -->
+                    </div>
+                </div>
+
+            </section>
+
+            <!-- ================= TAB 2: MEMBER CHECKLIST ================= -->
+            <section id="tab-members" class="tab-panel hidden space-y-5">
+                
+                <!-- Round Selector & Admin Actions Bar -->
+                <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-sm space-y-4">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div class="flex-1 space-y-1">
+                            <label class="text-xs font-semibold text-slate-500 block">เลือกรอบการเก็บเงิน:</label>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <select id="roundSelector" onchange="handleRoundChange(this.value)" class="flex-1 min-w-[180px] sm:max-w-xs px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-800 outline-none focus:ring-2 focus:ring-emerald-500">
+                                    <!-- Populated by JS -->
+                                </select>
+                                <button onclick="openAddRoundModal()" class="admin-only hidden px-3.5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition-colors">
+                                    <i data-lucide="plus" class="w-4 h-4"></i> สร้างรอบใหม่
+                                </button>
+                                <button onclick="confirmDeleteCurrentRound()" class="admin-only hidden px-3.5 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition-colors" title="ลบรอบการเก็บเงินที่เลือกอยู่">
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i> ลบรอบนี้
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Admin Member Buttons -->
+                        <div class="admin-only hidden flex flex-wrap items-center gap-2 pt-2 sm:pt-5">
+                            <button onclick="openBulkMemberModal()" class="px-3.5 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold flex items-center gap-1.5 transition-colors">
+                                <i data-lucide="list-plus" class="w-4 h-4 text-emerald-600"></i> นำเข้าเป็นชุด
+                            </button>
+                            <button onclick="openAddMemberModal()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-colors">
+                                <i data-lucide="user-plus" class="w-4 h-4"></i> เพิ่มรายชื่อเพื่อน
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Search & Filter Pills -->
+                    <div class="flex flex-col sm:flex-row gap-3 pt-2 border-t border-slate-100">
+                        <div class="relative flex-1">
+                            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                            <input type="text" id="memberSearchInput" oninput="renderMembers()" placeholder="ค้นหาเลขที่ หรือ ชื่อเพื่อน..." class="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500">
+                        </div>
+                        <div class="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl self-start sm:self-auto">
+                            <button onclick="setMemberFilter('all')" data-mfilter="all" class="mfilter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-800 shadow-sm">ทั้งหมด</button>
+                            <button onclick="setMemberFilter('paid')" data-mfilter="paid" class="mfilter-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900">จ่ายแล้ว</button>
+                            <button onclick="setMemberFilter('unpaid')" data-mfilter="unpaid" class="mfilter-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900">ยังไม่จ่าย</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Members Checklist Table / Cards -->
+                <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+                    <div class="px-5 py-3.5 bg-slate-50/80 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-slate-500">
+                        <div class="flex items-center gap-2">
+                            <span>รายชื่อสมาชิกในห้อง (<span id="memberCountLabel">0</span> คน)</span>
+                            <span id="roundAmountBadge" class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800">ยอดเก็บ: ฿100 / คน</span>
+                        </div>
+                        <button onclick="confirmClearAllMembers()" class="admin-only hidden px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-[11px] font-semibold flex items-center gap-1 transition-colors">
+                            <i data-lucide="user-x" class="w-3.5 h-3.5"></i> ลบรายชื่อทั้งหมดในห้อง
+                        </button>
+                    </div>
+                    <div id="membersListContainer" class="divide-y divide-slate-100">
+                        <!-- Rendered by JS -->
+                    </div>
+                </div>
+
+            </section>
+
+            <!-- ================= TAB 3: INCOME & EXPENSE LEDGER ================= -->
+            <section id="tab-ledger" class="tab-panel hidden space-y-5">
+                
+                <!-- Action & Filter Bar -->
+                <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-sm space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <h3 class="font-display font-bold text-slate-800 text-base">บัญชีรายรับ - รายจ่ายของห้อง</h3>
+                            <p class="text-xs text-slate-500">บันทึกทุกยอดเงินเข้าและเงินออกอย่างโปร่งใส</p>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button onclick="exportLedgerCSV()" class="px-3.5 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold flex items-center gap-1.5 transition-colors">
+                                <i data-lucide="download" class="w-4 h-4 text-slate-500"></i> Export CSV
+                            </button>
+                            <button onclick="openTransactionModal()" class="admin-only hidden px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-colors">
+                                <i data-lucide="plus-circle" class="w-4 h-4"></i> บันทึกเงินเข้า/ออก
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Search & Type Filter -->
+                    <div class="flex flex-col sm:flex-row gap-3 pt-2 border-t border-slate-100">
+                        <div class="relative flex-1">
+                            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                            <input type="text" id="ledgerSearchInput" oninput="renderLedger()" placeholder="ค้นหารายการ หรือ หมวดหมู่..." class="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500">
+                        </div>
+                        <div class="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl self-start sm:self-auto">
+                            <button onclick="setLedgerFilter('all')" data-lfilter="all" class="lfilter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-800 shadow-sm">ทั้งหมด</button>
+                            <button onclick="setLedgerFilter('income')" data-lfilter="income" class="lfilter-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-emerald-700 hover:bg-white/60">รายรับ (+)</button>
+                            <button onclick="setLedgerFilter('expense')" data-lfilter="expense" class="lfilter-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-rose-700 hover:bg-white/60">รายจ่าย (-)</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Ledger Transactions List -->
+                <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+                    <div id="ledgerListContainer" class="divide-y divide-slate-100">
+                        <!-- Rendered by JS -->
+                    </div>
+                </div>
+
+            </section>
+
+            <!-- ================= TAB 4: ADMIN SETTINGS & BACKEND (ADMIN ONLY) ================= -->
+            <section id="tab-settings" class="tab-panel hidden space-y-6">
+                
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <!-- Site & Payment Settings Form -->
+                    <form onsubmit="saveSiteSettings(event)" class="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm space-y-4">
+                        <div class="flex items-center gap-2.5 pb-3 border-b border-slate-100">
+                            <div class="p-2 bg-emerald-50 text-emerald-600 rounded-xl">
+                                <i data-lucide="layout" class="w-5 h-5"></i>
+                            </div>
+                            <div>
+                                <h3 class="font-display font-bold text-slate-800 text-base">แก้ไขข้อมูลหน้าเว็บไซต์</h3>
+                                <p class="text-xs text-slate-500">ปรับแต่งชื่อห้อง ยอดเก็บมาตรฐาน และบัญชีรับโอน</p>
+                            </div>
+                        </div>
+
+                        <div class="space-y-3">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">ชื่อห้อง / หัวข้อเว็บไซต์</label>
+                                <input type="text" id="setRoomName" required class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">คำอธิบายใต้ชื่อห้อง</label>
+                                <input type="text" id="setRoomDesc" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1">ยอดเงินเก็บมาตรฐานต่อคน (บาท)</label>
+                                <input type="number" id="setDefaultAmount" min="1" required class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500">
+                            </div>
+
+                            <div class="pt-2 border-t border-slate-100">
+                                <p class="text-xs font-bold text-slate-700 mb-2">ข้อมูลช่องทางโอนเงิน (แสดงให้เพื่อนในห้องกดดู)</p>
+                                <div class="space-y-2.5">
+                                    <input type="text" id="setBankName" placeholder="เช่น พร้อมเพย์ / ธนาคารกสิกรไทย" class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500">
+                                    <input type="text" id="setAccountNo" placeholder="เลขบัญชี หรือ เบอร์พร้อมเพย์" class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500">
+                                    <input type="text" id="setAccountName" placeholder="ชื่อบัญชีผู้รับเงิน" class="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500">
+                                </div>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold shadow-sm transition-colors flex items-center justify-center gap-2">
+                            <i data-lucide="save" class="w-4 h-4"></i> บันทึกการตั้งค่าเว็บไซต์
+                        </button>
+                    </form>
+
+                    <!-- Security, Admin Accounts & Data Backup -->
+                    <div class="space-y-6">
+                        <!-- Admin Accounts Management -->
+                        <div class="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm space-y-4">
+                            <div class="flex items-center gap-2.5 pb-3 border-b border-slate-100">
+                                <div class="p-2 bg-slate-900 text-emerald-400 rounded-xl">
+                                    <i data-lucide="shield-check" class="w-5 h-5"></i>
+                                </div>
+                                <div>
+                                    <h3 class="font-display font-bold text-slate-800 text-base">จัดการสิทธิ์ผู้ดูแล (Admin)</h3>
+                                    <p class="text-xs text-slate-500">ซ่อนกุญแจและสิทธิ์แก้ไขจากหน้าเว็บสาธารณะ</p>
+                                </div>
+                            </div>
+
+                            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 text-xs text-slate-600 space-y-1">
+                                <p class="font-semibold text-slate-800">สถานะความปลอดภัย:</p>
+                                <p>• บุคคลทั่วไปที่ไม่ล็อกอินจะไม่สามารถเห็นหน้านี้ และไม่สามารถแก้ไขข้อมูลได้</p>
+                                <p>• บัญชีผู้ดูแลหลักเริ่มต้น: <code class="bg-white px-1.5 py-0.5 rounded border text-emerald-700 font-semibold">admin@class.com</code></p>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 mb-2">เพิ่มอีเมลผู้ช่วยเหรัญญิก (Admin)</label>
+                                <form onsubmit="addAdminEmail(event)" class="flex gap-2">
+                                    <input type="email" id="newAdminEmailInput" required placeholder="friend@email.com" class="flex-1 px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500">
+                                    <button type="submit" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold whitespace-nowrap">
+                                        เพิ่มสิทธิ์
+                                    </button>
+                                </form>
+                                <div id="adminEmailsList" class="mt-3 flex flex-wrap gap-1.5">
+                                    <!-- Admin email chips -->
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Backup & Restore Data -->
+                        <div class="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm space-y-4">
+                            <div class="flex items-center gap-2.5 pb-3 border-b border-slate-100">
+                                <div class="p-2 bg-sky-50 text-sky-600 rounded-xl">
+                                    <i data-lucide="database-backup" class="w-5 h-5"></i>
+                                </div>
+                                <div>
+                                    <h3 class="font-display font-bold text-slate-800 text-base">จัดการข้อมูล & รีเซ็ตระบบ</h3>
+                                    <p class="text-xs text-slate-500">สำรองไฟล์ ย้ายเครื่อง ล้างข้อมูลเริ่มใหม่ หรือรีเซ็ตระบบ</p>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <button type="button" onclick="exportBackupJSON()" class="py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center justify-center gap-2 transition-colors">
+                                    <i data-lucide="download" class="w-4 h-4 text-emerald-400"></i> สำรองข้อมูล (.json)
+                                </button>
+                                <label class="py-2.5 px-4 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold flex items-center justify-center gap-2 cursor-pointer transition-colors">
+                                    <i data-lucide="upload" class="w-4 h-4"></i> กู้คืนข้อมูล (.json)
+                                    <input type="file" accept=".json" onchange="importBackupJSON(event)" class="hidden">
+                                </label>
+                            </div>
+
+                            <div class="pt-3 border-t border-slate-100 space-y-2">
+                                <p class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">การล้างข้อมูล & เริ่มต้นใหม่</p>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    <button type="button" onclick="confirmClearAllData()" class="py-2.5 px-4 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold flex items-center justify-center gap-2 transition-colors">
+                                        <i data-lucide="eraser" class="w-4 h-4"></i> ล้างข้อมูลทั้งหมด (เริ่มใหม่แบบว่าง)
+                                    </button>
+                                    <button type="button" onclick="confirmResetDemoData()" class="py-2.5 px-4 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-semibold flex items-center justify-center gap-2 transition-colors">
+                                        <i data-lucide="rotate-ccw" class="w-4 h-4"></i> รีเซ็ตเป็นข้อมูลตัวอย่าง
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </section>
+
+        </main>
+    </div>
+
+    <!-- Mobile Bottom Navigation Bar -->
+    <nav class="md:hidden fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 z-30 flex items-center justify-around py-2 px-1 shadow-lg">
+        <button onclick="switchTab('dashboard')" data-nav="dashboard" class="nav-btn-mobile flex-1 flex flex-col items-center gap-1 py-1 text-emerald-600 font-semibold">
+            <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
+            <span class="text-[11px]">ภาพรวม</span>
+        </button>
+        <button onclick="switchTab('members')" data-nav="members" class="nav-btn-mobile flex-1 flex flex-col items-center gap-1 py-1 text-slate-500">
+            <i data-lucide="users" class="w-5 h-5"></i>
+            <span class="text-[11px]">เช็คเก็บเงิน</span>
+        </button>
+        <button onclick="switchTab('ledger')" data-nav="ledger" class="nav-btn-mobile flex-1 flex flex-col items-center gap-1 py-1 text-slate-500">
+            <i data-lucide="receipt" class="w-5 h-5"></i>
+            <span class="text-[11px]">รับ-จ่าย</span>
+        </button>
+        <button id="navSettingsMobile" onclick="switchTab('settings')" data-nav="settings" class="hidden nav-btn-mobile flex-1 flex flex-col items-center gap-1 py-1 text-slate-500">
+            <i data-lucide="sliders" class="w-5 h-5"></i>
+            <span class="text-[11px]">ตั้งค่า</span>
+        </button>
+    </nav>
+
+    <!-- ================= MODALS ================= -->
+
+    <!-- 1. Auth Modal (Login / Register) -->
+    <div id="authModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl overflow-hidden animate-[fadeIn_0.15s_ease-out]">
+            <div class="p-5 bg-slate-900 text-white flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="p-2 bg-emerald-500/20 text-emerald-400 rounded-xl">
+                        <i data-lucide="key-round" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-display font-bold text-base">ระบบยืนยันตัวตนผู้ดูแล</h3>
+                        <p class="text-xs text-slate-400">ลงชื่อเข้าใช้เพื่อจัดการข้อมูลเงินห้อง</p>
+                    </div>
+                </div>
+                <button onclick="closeModal('authModal')" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="p-5 space-y-4">
+                <!-- Tabs Login / Register -->
+                <div class="grid grid-cols-2 gap-1 bg-slate-100 p-1 rounded-xl">
+                    <button type="button" id="authTabLogin" onclick="setAuthMode('login')" class="py-2 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-sm transition-all">
+                        เข้าสู่ระบบ
+                    </button>
+                    <button type="button" id="authTabRegister" onclick="setAuthMode('register')" class="py-2 rounded-lg text-xs font-bold text-slate-500 hover:text-slate-900 transition-all">
+                        สมัครสมาชิกใหม่
+                    </button>
+                </div>
+
+                <!-- Form -->
+                <form id="authForm" onsubmit="handleAuthSubmit(event)" class="space-y-3">
+                    <div id="authNameGroup" class="hidden">
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">ชื่อผู้ใช้งาน / ชื่อเล่น</label>
+                        <input type="text" id="authName" placeholder="เช่น เหรัญญิกนนท์" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">อีเมล</label>
+                        <input type="email" id="authEmail" required placeholder="admin@class.com" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">รหัสผ่าน</label>
+                        <input type="password" id="authPassword" required minlength="4" placeholder="••••••••" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500">
+                    </div>
+
+                    <button type="submit" id="authSubmitBtn" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold shadow-sm transition-colors">
+                        เข้าสู่ระบบ
+                    </button>
+                </form>
+
+                <!-- Quick Access / Default Account Helper -->
+                <div class="pt-3 border-t border-slate-100 space-y-2.5">
+                    <div class="flex items-center justify-between text-[11px] text-slate-500 bg-slate-50 px-3 py-2 rounded-xl border border-slate-200/70">
+                        <span>บัญชีแอดมินเริ่มต้น: <b>admin@class.com</b> / <b>123456</b></span>
+                        <button type="button" onclick="fillDefaultAdmin()" class="text-emerald-600 font-bold hover:underline whitespace-nowrap ml-2">กรอกให้อัตโนมัติ</button>
+                    </div>
+                    <button type="button" onclick="quickDemoLogin()" class="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center justify-center gap-2 transition-colors">
+                        <i data-lucide="zap" class="w-4 h-4 text-amber-400"></i> เข้าสู่ระบบแอดมินทันที (1-Click Admin)
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. Add/Edit Member Modal -->
+    <div id="memberModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl overflow-hidden">
+            <div class="p-4 border-b border-slate-100 flex items-center justify-between">
+                <h3 id="memberModalTitle" class="font-display font-bold text-base text-slate-800">เพิ่มรายชื่อเพื่อน</h3>
+                <button onclick="closeModal('memberModal')" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <form onsubmit="saveMember(event)" class="p-5 space-y-3.5">
+                <input type="hidden" id="editMemberId">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">เลขที่</label>
+                    <input type="number" id="memberNo" required min="1" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">ชื่อเล่น / ชื่อเรียก *</label>
+                    <input type="text" id="memberNickname" required placeholder="เช่น นนท์" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">ชื่อ - นามสกุลจริง (ไม่บังคับ)</label>
+                    <input type="text" id="memberFullname" placeholder="เช่น ธนนท์ รักเรียน" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500">
+                </div>
+                <div class="flex gap-2 pt-2">
+                    <button type="button" onclick="closeModal('memberModal')" class="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">ยกเลิก</button>
+                    <button type="submit" class="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold">บันทึกข้อมูล</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 3. Bulk Import Members Modal -->
+    <div id="bulkMemberModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl overflow-hidden">
+            <div class="p-4 border-b border-slate-100 flex items-center justify-between">
+                <h3 class="font-display font-bold text-base text-slate-800">นำเข้ารายชื่อเป็นชุด</h3>
+                <button onclick="closeModal('bulkMemberModal')" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <form onsubmit="saveBulkMembers(event)" class="p-5 space-y-3.5">
+                <p class="text-xs text-slate-600 leading-relaxed">
+                    พิมพ์หรือวางรายชื่อเพื่อน <b>บรรทัดละ 1 คน</b> (จะใส่เลขที่นำหน้าหรือไม่ใส่ก็ได้):
+                </p>
+                <textarea id="bulkMembersTextarea" rows="7" required placeholder="1 สมชาย ใจดี&#10;2 สมหญิง รักเรียน&#10;3 นนท์&#10;แพรว" class="w-full p-3.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500"></textarea>
+                <div class="flex gap-2 pt-1">
+                    <button type="button" onclick="closeModal('bulkMemberModal')" class="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">ยกเลิก</button>
+                    <button type="submit" class="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold">นำเข้ารายชื่อทั้งหมด</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 4. Add Collection Round Modal -->
+    <div id="roundModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl overflow-hidden">
+            <div class="p-4 border-b border-slate-100 flex items-center justify-between">
+                <h3 class="font-display font-bold text-base text-slate-800">สร้างรอบการเก็บเงินใหม่</h3>
+                <button onclick="closeModal('roundModal')" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <form onsubmit="saveNewRound(event)" class="p-5 space-y-3.5">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">ชื่อรอบเก็บเงิน *</label>
+                    <input type="text" id="roundTitleInput" required placeholder="เช่น ค่าห้องเดือนมกราคม / ค่าชีทเรียน" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">จำนวนเงินที่เก็บต่อคน (บาท) *</label>
+                    <input type="number" id="roundAmountInput" required min="1" value="100" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500">
+                </div>
+                <div class="flex gap-2 pt-2">
+                    <button type="button" onclick="closeModal('roundModal')" class="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">ยกเลิก</button>
+                    <button type="submit" class="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold">สร้างรอบเก็บเงิน</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 5. Add/Edit Transaction Modal -->
+    <div id="transactionModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-md rounded-2xl shadow-2xl overflow-hidden">
+            <div class="p-4 border-b border-slate-100 flex items-center justify-between">
+                <h3 id="txModalTitle" class="font-display font-bold text-base text-slate-800">บันทึกรายรับ - รายจ่าย</h3>
+                <button onclick="closeModal('transactionModal')" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <form onsubmit="saveTransaction(event)" class="p-5 space-y-3.5">
+                <input type="hidden" id="editTxId">
+                
+                <!-- Type Radio -->
+                <div class="grid grid-cols-2 gap-2">
+                    <label class="cursor-pointer">
+                        <input type="radio" name="txType" value="income" checked class="peer sr-only">
+                        <div class="py-2.5 px-3 rounded-xl border border-slate-200 text-center text-xs font-bold text-slate-600 peer-checked:bg-emerald-50 peer-checked:border-emerald-500 peer-checked:text-emerald-700 transition-all">
+                            + รายรับ (เงินเข้า)
+                        </div>
+                    </label>
+                    <label class="cursor-pointer">
+                        <input type="radio" name="txType" value="expense" class="peer sr-only">
+                        <div class="py-2.5 px-3 rounded-xl border border-slate-200 text-center text-xs font-bold text-slate-600 peer-checked:bg-rose-50 peer-checked:border-rose-500 peer-checked:text-rose-700 transition-all">
+                            - รายจ่าย (เงินออก)
+                        </div>
+                    </label>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">รายละเอียดรายการ *</label>
+                    <input type="text" id="txTitle" required placeholder="เช่น ซื้ออุปกรณ์ทำความสะอาด / เงินสมทบ" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500">
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">จำนวนเงิน (บาท) *</label>
+                        <input type="number" id="txAmount" required min="1" step="any" placeholder="0" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">วันที่ *</label>
+                        <input type="date" id="txDate" required class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">หมวดหมู่</label>
+                    <select id="txCategory" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm outline-none focus:bg-white focus:ring-2 focus:ring-emerald-500">
+                        <option value="ค่าห้องประจำรอบ">ค่าห้องประจำรอบ</option>
+                        <option value="อุปกรณ์การเรียน/ชีท">อุปกรณ์การเรียน/ชีท</option>
+                        <option value="อุปกรณ์ทำความสะอาด">อุปกรณ์ทำความสะอาด</option>
+                        <option value="กิจกรรมห้องเรียน">กิจกรรมห้องเรียน</option>
+                        <option value="อื่นๆ">อื่นๆ</option>
+                    </select>
+                </div>
+
+                <div class="flex gap-2 pt-2">
+                    <button type="button" onclick="closeModal('transactionModal')" class="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">ยกเลิก</button>
+                    <button type="submit" class="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold">บันทึกรายการ</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 6. Payment Info Modal (For Room Members) -->
+    <div id="paymentInfoModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-sm rounded-2xl shadow-2xl overflow-hidden">
+            <div class="p-4 bg-emerald-600 text-white flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="qr-code" class="w-5 h-5"></i>
+                    <h3 class="font-display font-bold text-base">ช่องทางโอนเงินห้อง</h3>
+                </div>
+                <button onclick="closeModal('paymentInfoModal')" class="p-1 rounded-lg text-emerald-100 hover:bg-emerald-700"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <div class="p-5 space-y-4 text-center">
+                <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
+                    <p id="payModalBank" class="text-xs font-bold text-emerald-700">พร้อมเพย์ / ธนาคารกสิกรไทย</p>
+                    <p id="payModalAccNo" class="font-display text-2xl font-bold text-slate-900 tracking-wider select-all">089-123-4567</p>
+                    <p id="payModalAccName" class="text-xs text-slate-600">ชื่อบัญชี: เหรัญญิกประจำห้อง</p>
+                </div>
+                <button onclick="copyAccountNumber()" class="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center justify-center gap-2 transition-colors">
+                    <i data-lucide="copy" class="w-4 h-4 text-emerald-400"></i> คัดลอกเลขบัญชี / พร้อมเพย์
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 7. Confirm Delete Modal -->
+    <div id="confirmModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-sm rounded-2xl shadow-2xl p-5 space-y-4">
+            <div class="flex items-center gap-3 text-rose-600">
+                <div class="p-2.5 bg-rose-50 rounded-xl"><i data-lucide="trash-2" class="w-5 h-5"></i></div>
+                <h3 class="font-display font-bold text-base text-slate-900">ยืนยันการลบข้อมูล</h3>
+            </div>
+            <p id="confirmMessage" class="text-xs text-slate-600 leading-relaxed">ต้องการลบรายการนี้ใช่หรือไม่?</p>
+            <div class="flex gap-2 pt-1">
+                <button onclick="closeModal('confirmModal')" class="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">ยกเลิก</button>
+                <button id="confirmActionBtn" class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold">ลบข้อมูล</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Application Script (100% Reliable Local Storage Engine) -->
+    <script>
+        const STORAGE_KEYS = {
+            DATA: 'class_treasury_data_v2',
+            USERS: 'class_treasury_users_v2',
+            SESSION: 'class_treasury_session_v2'
+        };
+
+        // Global State
+        let state = {
+            settings: {
+                roomName: 'เงินห้อง ม.6/1',
+                roomDesc: 'ระบบเช็คเก็บเงินห้องและบัญชีรายรับ-รายจ่ายโปร่งใส',
+                defaultAmount: 100,
+                bankName: 'พร้อมเพย์ / ธนาคารกสิกรไทย',
+                accountNo: '089-123-4567',
+                accountName: 'เหรัญญิกประจำห้อง',
+                adminEmails: ['admin@class.com']
+            },
+            rounds: [],
+            activeRoundId: null,
+            members: [],
+            transactions: [],
+            memberFilter: 'all',
+            ledgerFilter: 'all',
+            authMode: 'login'
+        };
+
+        let currentUser = null; // { email, name }
+
+        // Initialize Default Users & Data on First Visit
+        function initStorage() {
+            // 1. Ensure default admin user exists
+            let users = {};
+            try {
+                users = JSON.parse(localStorage.getItem(STORAGE_KEYS.USERS) || '{}');
+            } catch (e) { users = {}; }
+
+            if (!users['admin@class.com']) {
+                users['admin@class.com'] = {
+                    email: 'admin@class.com',
+                    password: '123456',
+                    name: 'เหรัญญิกหลัก (Admin)'
+                };
+                localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(users));
+            }
+
+            // 2. Load or Seed Room Data
+            try {
+                const raw = localStorage.getItem(STORAGE_KEYS.DATA);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    state.settings = { ...state.settings, ...(parsed.settings || {}) };
+                    state.rounds = parsed.rounds || [];
+                    state.members = parsed.members || [];
+                    state.transactions = parsed.transactions || [];
+                    state.activeRoundId = parsed.activeRoundId || (state.rounds[0]?.id || null);
+                } else {
+                    seedDefaultData();
+                }
+            } catch (e) {
+                seedDefaultData();
+            }
+
+            // 3. Restore Active Session
+            try {
+                const sess = localStorage.getItem(STORAGE_KEYS.SESSION);
+                if (sess) {
+                    currentUser = JSON.parse(sess);
+                }
+            } catch (e) { currentUser = null; }
+        }
+
+        function seedDefaultData() {
+            const roundId = 'round_' + Date.now();
+            const today = new Date().toISOString().split('T')[0];
+            state.rounds = [{
+                id: roundId,
+                title: 'ค่าห้องประจำเดือน (รอบที่ 1)',
+                amount: 100,
+                createdAt: Date.now()
+            }];
+            state.activeRoundId = roundId;
+            state.members = [
+                { id: 'm1', no: 1, nickname: 'นนท์', fullname: 'ธนนท์ รักเรียน', paidRounds: { [roundId]: true } },
+                { id: 'm2', no: 2, nickname: 'มายด์', fullname: 'กมลชนก ใจดี', paidRounds: { [roundId]: true } },
+                { id: 'm3', no: 3, nickname: 'ภูมิ', fullname: 'ภูมิพัฒน์ เก่งกล้า', paidRounds: {} },
+                { id: 'm4', no: 4, nickname: 'แพรว', fullname: 'แพรวา สดใส', paidRounds: { [roundId]: true } },
+                { id: 'm5', no: 5, nickname: 'เจมส์', fullname: 'จิรายุ มั่นคง', paidRounds: {} },
+                { id: 'm6', no: 6, nickname: 'ใบเตย', fullname: 'สุพัตรา น่ารัก', paidRounds: {} }
+            ];
+            state.transactions = [
+                {
+                    id: 'tx1',
+                    type: 'income',
+                    category: 'ค่าห้องประจำรอบ',
+                    title: 'รับเงินค่าห้อง (นนท์, มายด์, แพรว)',
+                    amount: 300,
+                    date: today,
+                    recordedBy: 'ระบบเริ่มต้น',
+                    createdAt: Date.now() - 10000
+                },
+                {
+                    id: 'tx2',
+                    type: 'expense',
+                    category: 'อุปกรณ์ทำความสะอาด',
+                    title: 'ซื้อไม้กวาดและถุงดำประจำห้อง',
+                    amount: 85,
+                    date: today,
+                    recordedBy: 'เหรัญญิกหลัก',
+                    createdAt: Date.now()
+                }
+            ];
+            saveData();
+        }
+
+        function saveData() {
+            const payload = {
+                settings: state.settings,
+                rounds: state.rounds,
+                activeRoundId: state.activeRoundId,
+                members: state.members,
+                transactions: state.transactions
+            };
+            localStorage.setItem(STORAGE_KEYS.DATA, JSON.stringify(payload));
+        }
+
+        // Toast Notification
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            const bg = type === 'error' ? 'bg-rose-600 text-white' : (type === 'info' ? 'bg-slate-800 text-white' : 'bg-emerald-600 text-white');
+            toast.className = `${bg} px-4 py-3 rounded-xl shadow-lg text-xs font-semibold flex items-center gap-2 pointer-events-auto transition-all duration-300`;
+            toast.innerHTML = `<span>${message}</span>`;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.classList.add('opacity-0', '-translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        // Check Admin Privilege
+        function checkIsAdmin() {
+            if (!currentUser || !currentUser.email) return false;
+            const admins = (state.settings.adminEmails || []).map(e => e.toLowerCase());
+            return admins.includes(currentUser.email.toLowerCase());
+        }
+
+        // Update Role & Security UI
+        function updateRoleUI() {
+            const isAdmin = checkIsAdmin();
+
+            // Show/hide admin-only buttons
+            document.querySelectorAll('.admin-only').forEach(el => {
+                if (isAdmin) el.classList.remove('hidden');
+                else el.classList.add('hidden');
+            });
+
+            // Settings nav & admin banner
+            const navDesk = document.getElementById('navSettingsDesktop');
+            const navMob = document.getElementById('navSettingsMobile');
+            const banner = document.getElementById('adminModeBanner');
+
+            if (isAdmin) {
+                navDesk.classList.remove('hidden');
+                navMob.classList.remove('hidden');
+                banner.classList.remove('hidden');
+            } else {
+                navDesk.classList.add('hidden');
+                navMob.classList.add('hidden');
+                banner.classList.add('hidden');
+            }
+
+            // Badges & Login/Logout buttons
+            const roleBadgeDesk = document.getElementById('roleBadgeDesktop');
+            const roleBadgeMob = document.getElementById('roleBadgeMobile');
+            const userEmailDesk = document.getElementById('userEmailDesktop');
+            const authBtnDesk = document.getElementById('authActionBtnDesktop');
+            const authBtnMob = document.getElementById('authActionBtnMobile');
+
+            if (isAdmin) {
+                roleBadgeDesk.textContent = 'ผู้ดูแลระบบ (Admin)';
+                roleBadgeDesk.className = 'px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
+                roleBadgeMob.textContent = 'Admin';
+                roleBadgeMob.className = 'md:hidden px-2 py-1 rounded-lg text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200';
+                userEmailDesk.textContent = currentUser.name ? `${currentUser.name} (${currentUser.email})` : currentUser.email;
+
+                authBtnDesk.innerHTML = `<i data-lucide="log-out" class="w-4 h-4"></i> ออกจากระบบ`;
+                authBtnDesk.className = 'w-full py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-rose-600 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors';
+                authBtnDesk.onclick = handleLogout;
+
+                authBtnMob.innerHTML = `<i data-lucide="log-out" class="w-4 h-4"></i>`;
+                authBtnMob.onclick = handleLogout;
+            } else if (currentUser) {
+                roleBadgeDesk.textContent = 'สมาชิกทั่วไป (ดูอย่างเดียว)';
+                roleBadgeDesk.className = 'px-2 py-0.5 rounded-full text-[11px] font-medium bg-sky-500/20 text-sky-300';
+                roleBadgeMob.textContent = 'สมาชิก';
+                roleBadgeMob.className = 'md:hidden px-2 py-1 rounded-lg text-[11px] font-medium bg-sky-50 text-sky-700 border border-sky-200';
+                userEmailDesk.textContent = currentUser.email;
+
+                authBtnDesk.innerHTML = `<i data-lucide="log-out" class="w-4 h-4"></i> ออกจากระบบ`;
+                authBtnDesk.onclick = handleLogout;
+                authBtnMob.innerHTML = `<i data-lucide="log-out" class="w-4 h-4"></i>`;
+                authBtnMob.onclick = handleLogout;
+            } else {
+                roleBadgeDesk.textContent = 'ผู้เยี่ยมชม (ดูอย่างเดียว)';
+                roleBadgeDesk.className = 'px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-700 text-slate-300';
+                roleBadgeMob.textContent = 'ดูอย่างเดียว';
+                roleBadgeMob.className = 'md:hidden px-2 py-1 rounded-lg text-[11px] font-medium bg-slate-100 text-slate-600 border border-slate-200';
+                userEmailDesk.textContent = 'ล็อกอินเพื่อจัดการข้อมูล';
+
+                authBtnDesk.innerHTML = `<i data-lucide="log-in" class="w-4 h-4"></i> เข้าสู่ระบบแอดมิน`;
+                authBtnDesk.className = 'w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors shadow-sm';
+                authBtnDesk.onclick = openAuthModal;
+
+                authBtnMob.innerHTML = `<i data-lucide="key-round" class="w-4 h-4"></i>`;
+                authBtnMob.onclick = openAuthModal;
+            }
+
+            lucide.createIcons();
+        }
+
+        // Auth Modal & Handlers
+        function openAuthModal() {
+            setAuthMode('login');
+            document.getElementById('authModal').classList.remove('hidden');
+        }
+
+        function setAuthMode(mode) {
+            state.authMode = mode;
+            const tabLogin = document.getElementById('authTabLogin');
+            const tabReg = document.getElementById('authTabRegister');
+            const nameGroup = document.getElementById('authNameGroup');
+            const submitBtn = document.getElementById('authSubmitBtn');
+
+            if (mode === 'login') {
+                tabLogin.className = 'py-2 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-sm transition-all';
+                tabReg.className = 'py-2 rounded-lg text-xs font-bold text-slate-500 hover:text-slate-900 transition-all';
+                nameGroup.classList.add('hidden');
+                submitBtn.textContent = 'เข้าสู่ระบบ';
+            } else {
+                tabReg.className = 'py-2 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-sm transition-all';
+                tabLogin.className = 'py-2 rounded-lg text-xs font-bold text-slate-500 hover:text-slate-900 transition-all';
+                nameGroup.classList.remove('hidden');
+                submitBtn.textContent = 'สมัครสมาชิกและเข้าใช้งานทันที';
+            }
+        }
+
+        function fillDefaultAdmin() {
+            setAuthMode('login');
+            document.getElementById('authEmail').value = 'admin@class.com';
+            document.getElementById('authPassword').value = '123456';
+        }
+
+        function quickDemoLogin() {
+            currentUser = { email: 'admin@class.com', name: 'เหรัญญิกหลัก (Admin)' };
+            localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(currentUser));
+            closeModal('authModal');
+            refreshAllUI();
+            showToast('เข้าสู่ระบบแอดมินเรียบร้อยแล้ว');
+        }
+
+        function handleAuthSubmit(e) {
+            e.preventDefault();
+            const email = document.getElementById('authEmail').value.trim().toLowerCase();
+            const password = document.getElementById('authPassword').value;
+            const name = document.getElementById('authName').value.trim();
+
+            let users = {};
+            try { users = JSON.parse(localStorage.getItem(STORAGE_KEYS.USERS) || '{}'); } catch (err) {}
+
+            if (state.authMode === 'login') {
+                const userRecord = users[email];
+                if (!userRecord || userRecord.password !== password) {
+                    showToast('อีเมลหรือรหัสผ่านไม่ถูกต้อง (หากยังไม่เคยสมัคร ให้กดแท็บ "สมัครสมาชิกใหม่")', 'error');
+                    return;
+                }
+                currentUser = { email: userRecord.email, name: userRecord.name };
+                localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(currentUser));
+                closeModal('authModal');
+                document.getElementById('authForm').reset();
+                refreshAllUI();
+                showToast(`ยินดีต้อนรับ ${currentUser.name || currentUser.email}`);
+            } else {
+                if (users[email]) {
+                    showToast('อีเมลนี้ถูกลงทะเบียนไว้แล้ว กรุณาเข้าสู่ระบบ', 'error');
+                    return;
+                }
+                const displayName = name || email.split('@')[0];
+                users[email] = { email, password, name: displayName };
+                localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(users));
+
+                // Grant Admin privilege automatically to newly registered treasurer
+                if (!state.settings.adminEmails.map(a => a.toLowerCase()).includes(email)) {
+                    state.settings.adminEmails.push(email);
+                    saveData();
+                }
+
+                currentUser = { email, name: displayName };
+                localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(currentUser));
+                closeModal('authModal');
+                document.getElementById('authForm').reset();
+                refreshAllUI();
+                showToast('สมัครสมาชิกและได้รับสิทธิ์ Admin เรียบร้อยแล้ว!');
+            }
+        }
+
+        function handleLogout() {
+            currentUser = null;
+            localStorage.removeItem(STORAGE_KEYS.SESSION);
+            switchTab('dashboard');
+            refreshAllUI();
+            showToast('ออกจากระบบแล้ว', 'info');
+        }
+
+        // Navigation Tabs
+        function switchTab(tabId) {
+            if (tabId === 'settings' && !checkIsAdmin()) {
+                tabId = 'dashboard';
+            }
+
+            document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+            const target = document.getElementById(`tab-${tabId}`);
+            if (target) target.classList.remove('hidden');
+
+            // Desktop nav highlight
+            document.querySelectorAll('.nav-btn-desktop').forEach(btn => {
+                if (btn.dataset.nav === tabId) {
+                    btn.className = 'nav-btn-desktop w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition-all bg-emerald-600 text-white shadow-sm';
+                } else {
+                    btn.className = 'nav-btn-desktop w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition-all text-slate-300 hover:bg-slate-800 hover:text-white';
+                }
+            });
+
+            // Mobile nav highlight
+            document.querySelectorAll('.nav-btn-mobile').forEach(btn => {
+                if (btn.dataset.nav === tabId) {
+                    btn.classList.add('text-emerald-600', 'font-bold');
+                    btn.classList.remove('text-slate-500');
+                } else {
+                    btn.classList.remove('text-emerald-600', 'font-bold');
+                    btn.classList.add('text-slate-500');
+                }
+            });
+
+            lucide.createIcons();
+        }
+
+        // Modals Helper
+        function openModal(id) {
+            document.getElementById(id).classList.remove('hidden');
+            lucide.createIcons();
+        }
+        function closeModal(id) {
+            document.getElementById(id).classList.add('hidden');
+        }
+
+        // Apply Settings to UI
+        function applySettingsToUI() {
+            const s = state.settings;
+            document.getElementById('sidebarRoomName').textContent = s.roomName;
+            document.getElementById('headerRoomName').textContent = s.roomName;
+            document.getElementById('headerRoomDesc').textContent = s.roomDesc;
+
+            // Payment Info Modal
+            document.getElementById('payModalBank').textContent = s.bankName || 'พร้อมเพย์';
+            document.getElementById('payModalAccNo').textContent = s.accountNo || '-';
+            document.getElementById('payModalAccName').textContent = `ชื่อบัญชี: ${s.accountName || '-'}`;
+
+            // Admin Settings Form
+            document.getElementById('setRoomName').value = s.roomName || '';
+            document.getElementById('setRoomDesc').value = s.roomDesc || '';
+            document.getElementById('setDefaultAmount').value = s.defaultAmount || 100;
+            document.getElementById('setBankName').value = s.bankName || '';
+            document.getElementById('setAccountNo').value = s.accountNo || '';
+            document.getElementById('setAccountName').value = s.accountName || '';
+
+            // Admin Email Chips
+            const chips = document.getElementById('adminEmailsList');
+            chips.innerHTML = '';
+            (s.adminEmails || []).forEach(email => {
+                const chip = document.createElement('span');
+                chip.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-semibold';
+                chip.innerHTML = `${email} ${email !== 'admin@class.com' ? `<button type="button" onclick="removeAdminEmail('${email}')" class="text-emerald-600 hover:text-rose-600 font-bold ml-1">&times;</button>` : ''}`;
+                chips.appendChild(chip);
+            });
+        }
+
+        function openPaymentInfoModal() {
+            openModal('paymentInfoModal');
+        }
+
+        function copyAccountNumber() {
+            const accNo = state.settings.accountNo || '';
+            const temp = document.createElement('textarea');
+            temp.value = accNo;
+            document.body.appendChild(temp);
+            temp.select();
+            document.execCommand('copy');
+            document.body.removeChild(temp);
+            showToast(`คัดลอกเลขบัญชี ${accNo} แล้ว`);
+        }
+
+        // Rounds Management
+        function renderRoundsDropdown() {
+            const sel = document.getElementById('roundSelector');
+            sel.innerHTML = '';
+            if (state.rounds.length === 0) {
+                sel.innerHTML = '<option value="">ยังไม่มีรอบเก็บเงิน</option>';
+                return;
+            }
+            if (!state.activeRoundId || !state.rounds.find(r => r.id === state.activeRoundId)) {
+                state.activeRoundId = state.rounds[state.rounds.length - 1].id;
+            }
+            state.rounds.forEach(r => {
+                const opt = document.createElement('option');
+                opt.value = r.id;
+                opt.textContent = `${r.title} (฿${r.amount})`;
+                if (r.id === state.activeRoundId) opt.selected = true;
+                sel.appendChild(opt);
+            });
+
+            const activeRound = state.rounds.find(r => r.id === state.activeRoundId);
+            document.getElementById('roundAmountBadge').textContent = `ยอดเก็บ: ฿${activeRound ? activeRound.amount : 0} / คน`;
+        }
+
+        function handleRoundChange(roundId) {
+            state.activeRoundId = roundId;
+            saveData();
+            renderRoundsDropdown();
+            renderMembers();
+            updateDashboard();
+        }
+
+        function openAddRoundModal() {
+            document.getElementById('roundTitleInput').value = '';
+            document.getElementById('roundAmountInput').value = state.settings.defaultAmount || 100;
+            openModal('roundModal');
+        }
+
+        function saveNewRound(e) {
+            e.preventDefault();
+            if (!checkIsAdmin()) return;
+            const title = document.getElementById('roundTitleInput').value.trim();
+            const amount = Number(document.getElementById('roundAmountInput').value);
+            const newId = 'round_' + Date.now();
+            state.rounds.push({ id: newId, title, amount, createdAt: Date.now() });
+            state.activeRoundId = newId;
+            saveData();
+            closeModal('roundModal');
+            refreshAllUI();
+            showToast(`สร้างรอบเก็บเงิน "${title}" สำเร็จ`);
+        }
+
+        function confirmDeleteCurrentRound() {
+            if (!checkIsAdmin()) return;
+            if (state.rounds.length <= 1) {
+                showToast('ไม่สามารถลบได้ ต้องมีรอบการเก็บเงินอย่างน้อย 1 รอบในระบบ', 'error');
+                return;
+            }
+            const activeRound = state.rounds.find(r => r.id === state.activeRoundId);
+            if (!activeRound) return;
+
+            document.getElementById('confirmMessage').textContent = `ต้องการลบรอบการเก็บเงิน "${activeRound.title}" ใช่หรือไม่? (ประวัติการติ๊กจ่ายเงินเฉพาะในรอบนี้จะถูกลบออก)`;
+            document.getElementById('confirmActionBtn').onclick = () => {
+                const deletedId = activeRound.id;
+                state.rounds = state.rounds.filter(r => r.id !== deletedId);
+                state.members.forEach(m => {
+                    if (m.paidRounds && m.paidRounds[deletedId]) {
+                        delete m.paidRounds[deletedId];
+                    }
+                });
+                state.activeRoundId = state.rounds[state.rounds.length - 1].id;
+                saveData();
+                closeModal('confirmModal');
+                refreshAllUI();
+                showToast(`ลบรอบ "${activeRound.title}" เรียบร้อยแล้ว`, 'info');
+            };
+            openModal('confirmModal');
+        }
+
+        // Members Checklist Management
+        function setMemberFilter(filter) {
+            state.memberFilter = filter;
+            document.querySelectorAll('.mfilter-btn').forEach(btn => {
+                if (btn.dataset.mfilter === filter) {
+                    btn.className = 'mfilter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-800 shadow-sm';
+                } else {
+                    btn.className = 'mfilter-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900';
+                }
+            });
+            renderMembers();
+        }
+
+        function renderMembers() {
+            const container = document.getElementById('membersListContainer');
+            const query = (document.getElementById('memberSearchInput')?.value || '').trim().toLowerCase();
+            const isAdmin = checkIsAdmin();
+            const activeRound = state.rounds.find(r => r.id === state.activeRoundId);
+
+            // Sort by member number
+            const sorted = [...state.members].sort((a, b) => (Number(a.no) || 0) - (Number(b.no) || 0));
+
+            const filtered = sorted.filter(m => {
+                const isPaid = activeRound ? Boolean(m.paidRounds?.[activeRound.id]) : false;
+                if (state.memberFilter === 'paid' && !isPaid) return false;
+                if (state.memberFilter === 'unpaid' && isPaid) return false;
+                if (query) {
+                    const matchNo = String(m.no).includes(query);
+                    const matchNick = (m.nickname || '').toLowerCase().includes(query);
+                    const matchFull = (m.fullname || '').toLowerCase().includes(query);
+                    return matchNo || matchNick || matchFull;
+                }
+                return true;
+            });
+
+            document.getElementById('memberCountLabel').textContent = filtered.length;
+
+            if (filtered.length === 0) {
+                container.innerHTML = `
+                    <div class="p-10 text-center text-slate-400 space-y-2">
+                        <i data-lucide="users" class="w-8 h-8 mx-auto opacity-40"></i>
+                        <p class="text-sm font-medium">ไม่พบรายชื่อสมาชิก</p>
+                        ${isAdmin ? '<p class="text-xs">กดปุ่ม "+ เพิ่มรายชื่อเพื่อน" ด้านบนเพื่อเริ่มต้น</p>' : ''}
+                    </div>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            container.innerHTML = filtered.map(m => {
+                const isPaid = activeRound ? Boolean(m.paidRounds?.[activeRound.id]) : false;
+                return `
+                    <div class="p-4 flex items-center justify-between gap-3 hover:bg-slate-50/80 transition-colors">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <span class="w-8 h-8 rounded-xl bg-slate-100 text-slate-700 font-display font-bold text-xs flex items-center justify-center shrink-0">
+                                ${m.no}
+                            </span>
+                            <div class="min-w-0">
+                                <p class="font-bold text-sm text-slate-900 truncate">${m.nickname}</p>
+                                ${m.fullname ? `<p class="text-xs text-slate-500 truncate">${m.fullname}</p>` : ''}
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-2 shrink-0">
+                            ${isAdmin ? `
+                                <button onclick="toggleMemberPayment('${m.id}')" class="px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all shadow-sm ${
+                                    isPaid 
+                                    ? 'bg-emerald-600 hover:bg-emerald-500 text-white' 
+                                    : 'bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200'
+                                }">
+                                    <i data-lucide="${isPaid ? 'check-circle-2' : 'clock'}" class="w-4 h-4"></i>
+                                    <span>${isPaid ? 'จ่ายแล้ว' : 'ยังไม่จ่าย'}</span>
+                                </button>
+                                <button onclick="openEditMemberModal('${m.id}')" class="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100" title="แก้ไข">
+                                    <i data-lucide="pencil" class="w-4 h-4"></i>
+                                </button>
+                                <button onclick="confirmDeleteMember('${m.id}', '${m.nickname}')" class="p-2 rounded-xl text-rose-500 hover:text-rose-700 bg-rose-50/70 hover:bg-rose-100 transition-colors" title="ลบรายชื่อ">
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                </button>
+                            ` : `
+                                <span class="px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 ${
+                                    isPaid 
+                                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' 
+                                    : 'bg-rose-50 text-rose-700 border border-rose-200'
+                                }">
+                                    <i data-lucide="${isPaid ? 'check-circle-2' : 'x-circle'}" class="w-3.5 h-3.5"></i>
+                                    <span>${isPaid ? 'จ่ายแล้ว' : 'ยังไม่จ่าย'}</span>
+                                </span>
+                            `}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        function toggleMemberPayment(memberId) {
+            if (!checkIsAdmin()) return;
+            const activeRound = state.rounds.find(r => r.id === state.activeRoundId);
+            if (!activeRound) return showToast('กรุณาสร้างรอบเก็บเงินก่อน', 'error');
+
+            const member = state.members.find(m => m.id === memberId);
+            if (!member) return;
+
+            if (!member.paidRounds) member.paidRounds = {};
+            const willBePaid = !member.paidRounds[activeRound.id];
+            const today = new Date().toISOString().split('T')[0];
+            const recorder = currentUser?.name || currentUser?.email || 'เหรัญญิก';
+
+            if (willBePaid) {
+                member.paidRounds[activeRound.id] = true;
+                // Auto record income transaction
+                state.transactions.unshift({
+                    id: 'tx_' + Date.now(),
+                    type: 'income',
+                    category: 'ค่าห้องประจำรอบ',
+                    title: `รับเงิน: ${member.nickname} (${activeRound.title})`,
+                    amount: Number(activeRound.amount) || 0,
+                    date: today,
+                    recordedBy: recorder,
+                    createdAt: Date.now()
+                });
+                showToast(`เช็คจ่ายแล้ว: ${member.nickname} (+฿${activeRound.amount} เข้าบัญชี)`);
+            } else {
+                delete member.paidRounds[activeRound.id];
+                // Auto record reversal or remove matching transaction
+                const matchIdx = state.transactions.findIndex(t => t.type === 'income' && t.title === `รับเงิน: ${member.nickname} (${activeRound.title})`);
+                if (matchIdx !== -1) {
+                    state.transactions.splice(matchIdx, 1);
+                }
+                showToast(`ยกเลิกสถานะจ่ายแล้วของ ${member.nickname}`, 'info');
+            }
+
+            saveData();
+            refreshAllUI();
+        }
+
+        function openAddMemberModal() {
+            document.getElementById('memberModalTitle').textContent = 'เพิ่มรายชื่อเพื่อน';
+            document.getElementById('editMemberId').value = '';
+            const nextNo = state.members.length > 0 ? Math.max(...state.members.map(m => Number(m.no) || 0)) + 1 : 1;
+            document.getElementById('memberNo').value = nextNo;
+            document.getElementById('memberNickname').value = '';
+            document.getElementById('memberFullname').value = '';
+            openModal('memberModal');
+        }
+
+        function openEditMemberModal(id) {
+            const m = state.members.find(item => item.id === id);
+            if (!m) return;
+            document.getElementById('memberModalTitle').textContent = 'แก้ไขข้อมูลเพื่อน';
+            document.getElementById('editMemberId').value = m.id;
+            document.getElementById('memberNo').value = m.no;
+            document.getElementById('memberNickname').value = m.nickname;
+            document.getElementById('memberFullname').value = m.fullname || '';
+            openModal('memberModal');
+        }
+
+        function saveMember(e) {
+            e.preventDefault();
+            if (!checkIsAdmin()) return;
+            const id = document.getElementById('editMemberId').value;
+            const no = Number(document.getElementById('memberNo').value);
+            const nickname = document.getElementById('memberNickname').value.trim();
+            const fullname = document.getElementById('memberFullname').value.trim();
+
+            if (id) {
+                const idx = state.members.findIndex(m => m.id === id);
+                if (idx !== -1) {
+                    state.members[idx] = { ...state.members[idx], no, nickname, fullname };
+                }
+                showToast('แก้ไขข้อมูลเพื่อนสำเร็จ');
+            } else {
+                state.members.push({
+                    id: 'm_' + Date.now(),
+                    no,
+                    nickname,
+                    fullname,
+                    paidRounds: {}
+                });
+                showToast(`เพิ่มรายชื่อ "${nickname}" เรียบร้อย`);
+            }
+
+            saveData();
+            closeModal('memberModal');
+            refreshAllUI();
+        }
+
+        function openBulkMemberModal() {
+            document.getElementById('bulkMembersTextarea').value = '';
+            openModal('bulkMemberModal');
+        }
+
+        function saveBulkMembers(e) {
+            e.preventDefault();
+            if (!checkIsAdmin()) return;
+            const lines = document.getElementById('bulkMembersTextarea').value.split('\n').map(s => s.trim()).filter(Boolean);
+            if (lines.length === 0) return;
+
+            let nextNo = state.members.length > 0 ? Math.max(...state.members.map(m => Number(m.no) || 0)) + 1 : 1;
+
+            lines.forEach((line, idx) => {
+                const match = line.match(/^(\d+)[\s.)\-]+(.+)$/);
+                const memberNo = match ? Number(match[1]) : nextNo++;
+                const rawName = match ? match[2].trim() : line;
+                const parts = rawName.split(/\s+/);
+                const nickname = parts[0];
+                const fullname = parts.length > 1 ? rawName : '';
+
+                state.members.push({
+                    id: `m_${Date.now()}_${idx}`,
+                    no: memberNo,
+                    nickname,
+                    fullname,
+                    paidRounds: {}
+                });
+            });
+
+            saveData();
+            closeModal('bulkMemberModal');
+            refreshAllUI();
+            showToast(`นำเข้ารายชื่อเพื่อนใหม่ ${lines.length} คนเรียบร้อย`);
+        }
+
+        function confirmDeleteMember(id, name) {
+            document.getElementById('confirmMessage').textContent = `ต้องการลบรายชื่อ "${name}" ออกจากห้องใช่หรือไม่?`;
+            document.getElementById('confirmActionBtn').onclick = () => {
+                state.members = state.members.filter(m => m.id !== id);
+                saveData();
+                closeModal('confirmModal');
+                refreshAllUI();
+                showToast(`ลบรายชื่อ "${name}" แล้ว`, 'info');
+            };
+            openModal('confirmModal');
+        }
+
+        function confirmClearAllMembers() {
+            if (!checkIsAdmin()) return;
+            if (state.members.length === 0) {
+                showToast('ไม่มีรายชื่อสมาชิกให้ลบ', 'info');
+                return;
+            }
+            document.getElementById('confirmMessage').textContent = `ต้องการลบรายชื่อเพื่อนทั้งหมด (${state.members.length} คน) ออกจากห้องใช่หรือไม่?`;
+            document.getElementById('confirmActionBtn').onclick = () => {
+                state.members = [];
+                saveData();
+                closeModal('confirmModal');
+                refreshAllUI();
+                showToast('ลบรายชื่อสมาชิกทั้งหมดเรียบร้อยแล้ว', 'info');
+            };
+            openModal('confirmModal');
+        }
+
+        // Ledger Management
+        function setLedgerFilter(filter) {
+            state.ledgerFilter = filter;
+            document.querySelectorAll('.lfilter-btn').forEach(btn => {
+                if (btn.dataset.lfilter === filter) {
+                    btn.className = 'lfilter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-sm';
+                } else {
+                    btn.className = 'lfilter-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-white/60';
+                }
+            });
+            renderLedger();
+        }
+
+        function renderLedger() {
+            const container = document.getElementById('ledgerListContainer');
+            const query = (document.getElementById('ledgerSearchInput')?.value || '').trim().toLowerCase();
+            const isAdmin = checkIsAdmin();
+
+            const sorted = [...state.transactions].sort((a, b) => {
+                if (a.date !== b.date) return (b.date || '').localeCompare(a.date || '');
+                return (b.createdAt || 0) - (a.createdAt || 0);
+            });
+
+            const filtered = sorted.filter(tx => {
+                if (state.ledgerFilter !== 'all' && tx.type !== state.ledgerFilter) return false;
+                if (query) {
+                    const matchTitle = (tx.title || '').toLowerCase().includes(query);
+                    const matchCat = (tx.category || '').toLowerCase().includes(query);
+                    return matchTitle || matchCat;
+                }
+                return true;
+            });
+
+            if (filtered.length === 0) {
+                container.innerHTML = `
+                    <div class="p-10 text-center text-slate-400 space-y-2">
+                        <i data-lucide="receipt" class="w-8 h-8 mx-auto opacity-40"></i>
+                        <p class="text-sm font-medium">ยังไม่มีรายการบัญชีในหมวดนี้</p>
+                    </div>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            container.innerHTML = filtered.map(tx => {
+                const isInc = tx.type === 'income';
+                return `
+                    <div class="p-4 flex items-center justify-between gap-3 hover:bg-slate-50/80 transition-colors">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <div class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                                isInc ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'
+                            }">
+                                <i data-lucide="${isInc ? 'arrow-down-left' : 'arrow-up-right'}" class="w-5 h-5"></i>
+                            </div>
+                            <div class="min-w-0">
+                                <p class="font-bold text-sm text-slate-900 truncate">${tx.title}</p>
+                                <div class="flex flex-wrap items-center gap-2 text-[11px] text-slate-500 mt-0.5">
+                                    <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600 font-medium">${tx.category || 'ทั่วไป'}</span>
+                                    <span>• ${tx.date}</span>
+                                    ${tx.recordedBy ? `<span>• โดย ${tx.recordedBy}</span>` : ''}
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center gap-2 shrink-0">
+                            <span class="font-display font-bold text-sm sm:text-base ${isInc ? 'text-emerald-600' : 'text-rose-600'}">
+                                ${isInc ? '+' : '-'}฿${Number(tx.amount).toLocaleString()}
+                            </span>
+                            ${isAdmin ? `
+                                <button onclick="confirmDeleteTransaction('${tx.id}', '${tx.title}')" class="p-2 rounded-xl text-rose-500 hover:text-rose-700 bg-rose-50/70 hover:bg-rose-100 transition-colors" title="ลบรายการ">
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                </button>
+                            ` : ''}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        function openTransactionModal() {
+            document.getElementById('txModalTitle').textContent = 'บันทึกรายรับ - รายจ่าย';
+            document.getElementById('editTxId').value = '';
+            document.querySelector('input[name="txType"][value="income"]').checked = true;
+            document.getElementById('txTitle').value = '';
+            document.getElementById('txAmount').value = '';
+            document.getElementById('txDate').value = new Date().toISOString().split('T')[0];
+            openModal('transactionModal');
+        }
+
+        function saveTransaction(e) {
+            e.preventDefault();
+            if (!checkIsAdmin()) return;
+            const type = document.querySelector('input[name="txType"]:checked').value;
+            const title = document.getElementById('txTitle').value.trim();
+            const amount = Number(document.getElementById('txAmount').value);
+            const date = document.getElementById('txDate').value;
+            const category = document.getElementById('txCategory').value;
+            const recordedBy = currentUser?.name || currentUser?.email || 'เหรัญญิก';
+
+            state.transactions.unshift({
+                id: 'tx_' + Date.now(),
+                type,
+                category,
+                title,
+                amount,
+                date,
+                recordedBy,
+                createdAt: Date.now()
+            });
+
+            saveData();
+            closeModal('transactionModal');
+            refreshAllUI();
+            showToast(type === 'income' ? `บันทึกรายรับ +฿${amount} สำเร็จ` : `บันทึกรายจ่าย -฿${amount} สำเร็จ`);
+        }
+
+        function confirmDeleteTransaction(id, title) {
+            document.getElementById('confirmMessage').textContent = `ต้องการลบรายการ "${title}" ใช่หรือไม่?`;
+            document.getElementById('confirmActionBtn').onclick = () => {
+                state.transactions = state.transactions.filter(t => t.id !== id);
+                saveData();
+                closeModal('confirmModal');
+                refreshAllUI();
+                showToast('ลบรายการบัญชีแล้ว', 'info');
+            };
+            openModal('confirmModal');
+        }
+
+        function exportLedgerCSV() {
+            const headers = ['วันที่', 'ประเภท', 'หมวดหมู่', 'รายละเอียด', 'จำนวนเงิน (บาท)', 'ผู้บันทึก'];
+            const rows = state.transactions.map(t => [
+                t.date,
+                t.type === 'income' ? 'รายรับ' : 'รายจ่าย',
+                t.category || 'ทั่วไป',
+                `"${(t.title || '').replace(/"/g, '""')}"`,
+                t.type === 'income' ? t.amount : -t.amount,
+                `"${(t.recordedBy || '').replace(/"/g, '""')}"`
+            ]);
+            const csvContent = '\uFEFF' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `บัญชีเงินห้อง_${new Date().toISOString().split('T')[0]}.csv`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('ดาวน์โหลดไฟล์ CSV สำเร็จ');
+        }
+
+        // Dashboard Calculations
+        function updateDashboard() {
+            let totalInc = 0;
+            let totalExp = 0;
+            let incCount = 0;
+            let expCount = 0;
+
+            state.transactions.forEach(tx => {
+                const amt = Number(tx.amount) || 0;
+                if (tx.type === 'income') {
+                    totalInc += amt;
+                    incCount++;
+                } else {
+                    totalExp += amt;
+                    expCount++;
+                }
+            });
+
+            const net = totalInc - totalExp;
+            document.getElementById('dashNetBalance').textContent = `฿${net.toLocaleString()}`;
+            document.getElementById('dashTotalIncome').textContent = `+฿${totalInc.toLocaleString()}`;
+            document.getElementById('dashIncomeCount').textContent = `จาก ${incCount} รายการเงินเข้า`;
+            document.getElementById('dashTotalExpense').textContent = `-฿${totalExp.toLocaleString()}`;
+            document.getElementById('dashExpenseCount').textContent = `จาก ${expCount} รายการเงินออก`;
+
+            // Active round progress
+            const activeRound = state.rounds.find(r => r.id === state.activeRoundId);
+            const totalMembers = state.members.length;
+            let paidCount = 0;
+
+            if (activeRound) {
+                document.getElementById('dashActiveRoundTitle').textContent = `รอบปัจจุบัน: ${activeRound.title} (คนละ ฿${activeRound.amount})`;
+                state.members.forEach(m => {
+                    if (m.paidRounds?.[activeRound.id]) paidCount++;
+                });
+            } else {
+                document.getElementById('dashActiveRoundTitle').textContent = 'ยังไม่ได้เลือกรอบเก็บเงิน';
+            }
+
+            const percent = totalMembers > 0 ? Math.round((paidCount / totalMembers) * 100) : 0;
+            const roundAmount = activeRound ? Number(activeRound.amount) || 0 : 0;
+
+            document.getElementById('dashPaidText').textContent = `จ่ายแล้ว ${paidCount} / ${totalMembers} คน`;
+            document.getElementById('dashPaidPercent').textContent = `${percent}%`;
+            document.getElementById('dashProgressBar').style.width = `${percent}%`;
+            document.getElementById('dashCollectedAmount').textContent = `ยอดที่เก็บได้รอบนี้: ฿${(paidCount * roundAmount).toLocaleString()}`;
+            document.getElementById('dashUnpaidCount').textContent = `ค้างชำระ: ${Math.max(0, totalMembers - paidCount)} คน`;
+
+            // Recent 5 transactions
+            const recentContainer = document.getElementById('dashRecentTxList');
+            const recent = [...state.transactions]
+                .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
+                .slice(0, 5);
+
+            if (recent.length === 0) {
+                recentContainer.innerHTML = `<div class="p-6 text-center text-xs text-slate-400">ยังไม่มีรายการความเคลื่อนไหว</div>`;
+            } else {
+                recentContainer.innerHTML = recent.map(tx => {
+                    const isInc = tx.type === 'income';
+                    return `
+                        <div class="px-5 py-3.5 flex items-center justify-between gap-3">
+                            <div class="min-w-0">
+                                <p class="font-semibold text-sm text-slate-800 truncate">${tx.title}</p>
+                                <p class="text-[11px] text-slate-400">${tx.date} • ${tx.category || 'ทั่วไป'}</p>
+                            </div>
+                            <span class="font-display font-bold text-sm shrink-0 ${isInc ? 'text-emerald-600' : 'text-rose-600'}">
+                                ${isInc ? '+' : '-'}฿${Number(tx.amount).toLocaleString()}
+                            </span>
+                        </div>
+                    `;
+                }).join('');
+            }
+        }
+
+        // Admin Site Settings & Backup/Restore
+        function saveSiteSettings(e) {
+            e.preventDefault();
+            if (!checkIsAdmin()) return;
+            state.settings.roomName = document.getElementById('setRoomName').value.trim();
+            state.settings.roomDesc = document.getElementById('setRoomDesc').value.trim();
+            state.settings.defaultAmount = Number(document.getElementById('setDefaultAmount').value) || 100;
+            state.settings.bankName = document.getElementById('setBankName').value.trim();
+            state.settings.accountNo = document.getElementById('setAccountNo').value.trim();
+            state.settings.accountName = document.getElementById('setAccountName').value.trim();
+
+            saveData();
+            applySettingsToUI();
+            showToast('บันทึกการตั้งค่าเว็บไซต์เรียบร้อยแล้ว');
+        }
+
+        function addAdminEmail(e) {
+            e.preventDefault();
+            if (!checkIsAdmin()) return;
+            const email = document.getElementById('newAdminEmailInput').value.trim().toLowerCase();
+            if (!email) return;
+            if (!state.settings.adminEmails.map(a => a.toLowerCase()).includes(email)) {
+                state.settings.adminEmails.push(email);
+                saveData();
+                applySettingsToUI();
+                showToast(`เพิ่มสิทธิ์ Admin ให้ ${email} แล้ว`);
+            }
+            document.getElementById('newAdminEmailInput').value = '';
+        }
+
+        function removeAdminEmail(email) {
+            if (!checkIsAdmin() || email === 'admin@class.com') return;
+            state.settings.adminEmails = state.settings.adminEmails.filter(item => item !== email);
+            saveData();
+            applySettingsToUI();
+            showToast(`นำสิทธิ์ Admin ของ ${email} ออกแล้ว`, 'info');
+        }
+
+        function exportBackupJSON() {
+            const payload = {
+                exportedAt: new Date().toISOString(),
+                data: {
+                    settings: state.settings,
+                    rounds: state.rounds,
+                    activeRoundId: state.activeRoundId,
+                    members: state.members,
+                    transactions: state.transactions
+                }
+            };
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `สำรองข้อมูลเงินห้อง_${new Date().toISOString().split('T')[0]}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('ดาวน์โหลดไฟล์สำรองข้อมูล (.json) สำเร็จ');
+        }
+
+        function importBackupJSON(e) {
+            const file = e.target.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                try {
+                    const parsed = JSON.parse(ev.target.result);
+                    const imported = parsed.data || parsed;
+                    if (!imported.members || !imported.transactions) {
+                        return showToast('ไฟล์สำรองข้อมูลไม่ถูกต้อง', 'error');
+                    }
+                    state.settings = { ...state.settings, ...(imported.settings || {}) };
+                    state.rounds = imported.rounds || [];
+                    state.activeRoundId = imported.activeRoundId || (state.rounds[0]?.id || null);
+                    state.members = imported.members || [];
+                    state.transactions = imported.transactions || [];
+                    saveData();
+                    refreshAllUI();
+                    showToast('กู้คืนข้อมูลจากไฟล์สำรองเรียบร้อยแล้ว!');
+                } catch (err) {
+                    showToast('ไม่สามารถอ่านไฟล์ JSON ได้', 'error');
+                }
+            };
+            reader.readAsText(file);
+            e.target.value = '';
+        }
+
+        function confirmClearAllData() {
+            if (!checkIsAdmin()) return;
+            document.getElementById('confirmMessage').textContent = 'ต้องการล้างรายชื่อเพื่อน รายการเงินเข้า-ออก และรอบเก็บเงินทั้งหมด เพื่อเริ่มต้นใหม่แบบว่าง (ยอดเงิน ฿0) ใช่หรือไม่?';
+            document.getElementById('confirmActionBtn').onclick = () => {
+                const firstRoundId = 'round_' + Date.now();
+                state.rounds = [{
+                    id: firstRoundId,
+                    title: 'ค่าห้องรอบที่ 1',
+                    amount: Number(state.settings.defaultAmount) || 100,
+                    createdAt: Date.now()
+                }];
+                state.activeRoundId = firstRoundId;
+                state.members = [];
+                state.transactions = [];
+                saveData();
+                closeModal('confirmModal');
+                refreshAllUI();
+                showToast('ล้างข้อมูลทั้งหมดเรียบร้อยแล้ว เริ่มต้นใหม่แบบว่าง (฿0)');
+            };
+            openModal('confirmModal');
+        }
+
+        function confirmResetDemoData() {
+            if (!checkIsAdmin()) return;
+            document.getElementById('confirmMessage').textContent = 'ต้องการรีเซ็ตข้อมูลทั้งหมดกลับเป็นข้อมูลตัวอย่างเริ่มต้นใช่หรือไม่? (ข้อมูลปัจจุบันจะถูกเขียนทับ)';
+            document.getElementById('confirmActionBtn').onclick = () => {
+                seedDefaultData();
+                closeModal('confirmModal');
+                refreshAllUI();
+                showToast('รีเซ็ตเป็นข้อมูลตัวอย่างเรียบร้อยแล้ว');
+            };
+            openModal('confirmModal');
+        }
+
+        function refreshAllUI() {
+            applySettingsToUI();
+            renderRoundsDropdown();
+            renderMembers();
+            renderLedger();
+            updateDashboard();
+            updateRoleUI();
+        }
+
+        // Boot App
+        window.addEventListener('DOMContentLoaded', () => {
+            initStorage();
+            refreshAllUI();
+        });
+    </script>
+</body>
+</html>
